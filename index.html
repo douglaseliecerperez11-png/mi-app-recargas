@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Recargas Central Caribe</title>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+    <style>
+        * {margin: 0;padding: 0;box-sizing: border-box;font-family: 'Segoe UI', Roboto, sans-serif;}
+        :root {--verde-oscuro: #006400; --verde: #065F46; --amarillo: #FBBF24; --blanco: #ffffff;}
+        body {background: linear-gradient(180deg, #B2EBF2 0%, #E0F7FA 40%, #FFF8E1 100%); min-height: 100vh;}
+        .contenedor {max-width: 420px;margin: 0 auto;padding: 20px;}
+        .cabecera {text-align: center;padding: 30px 10px 20px;}
+        .titulo {font-size: 2.5rem;font-weight: bold;color: var(--verde-oscuro);}
+        .subtitulo {font-size: 1rem;color: var(--verde);font-style: italic;margin-top: 5px;}
+        .tarjeta {background: rgba(255,255,255,0.95);border-radius: 20px;padding: 20px;box-shadow: 0 8px 32px rgba(0,100,0,0.15);border: 3px solid var(--verde);margin-bottom: 20px;}
+        .aviso-sinpe {background: linear-gradient(90deg, var(--verde-oscuro), var(--verde));color: white;padding: 15px;border-radius: 12px;text-align: center;margin-bottom: 15px;}
+        .numero-sinpe {font-size: 1.8rem;font-weight: bold;letter-spacing: 2px;margin: 8px 0;}
+        .btn-copiar {background: var(--amarillo);color: #000;border: none;padding: 6px 16px;border-radius: 8px;font-weight: bold;cursor:pointer;}
+        .nombre-titular {margin-top: 8px;opacity: 0.95;}
+        label {display: block;margin: 14px 0 5px;color: var(--verde-oscuro);font-weight: 600;}
+        input {width: 100%;padding: 12px;border: 2px solid #A7F3D0;border-radius: 10px;font-size: 1rem;background: #F0FDF4;}
+        input:focus {outline: none;border-color: var(--verde);box-shadow: 0 0 0 3px rgba(6,95,70,0.15);}
+        .campo-telefono {display: flex;}
+        .prefijo {background: var(--verde);color: white;padding: 12px 10px;border-radius: 10px 0 0 10px;font-weight: bold;}
+        .campo-telefono input {border-radius: 0 10px 10px 0;border-left: none;}
+        .calculo {background: #ECFDF5;border-radius: 12px;padding: 15px;margin: 15px 0;border: 2px solid #6EE7B7;display: none;}
+        .calculo.activo {display: block;animation: aparecer 0.4s ease-out;}
+        @keyframes aparecer {from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .fila {display: flex;justify-content: space-between;padding: 6px 0;border-bottom: 1px dashed #A7F3D0;}
+        .fila.total {border-bottom: none;margin-top: 8px;padding-top: 10px;font-weight: bold;font-size: 1.05rem;color: var(--verde-oscuro);}
+        .btn-enviar {width: 100%;background: linear-gradient(90deg, var(--verde-oscuro), var(--verde));color: white;border: none;padding: 15px;border-radius: 12px;font-size: 1.1rem;font-weight: bold;cursor:pointer;margin-top: 10px;}
+        .btn-enviar:disabled {opacity: 0.7;cursor: not-allowed;}
+        .btn-cancelar {width: 100%;background: #dc2626;color: white;border: none;padding: 12px;border-radius: 12px;font-size: 1rem;font-weight: bold;cursor:pointer;margin-top: 10px;display:none;}
+        .cargando {display: none;text-align: center;color: var(--verde);font-weight: bold;margin-top: 12px;}
+        .info-pie {text-align: center;margin-top: 15px;font-size: 0.85rem;color: var(--verde);line-height: 1.5;}
+        .terminos {background: rgba(255,255,255,0.8);padding: 10px;border-radius: 8px;margin-top: 10px;font-size: 0.8rem;}
+        .error {color: red;font-size: 0.85rem;margin-top: 4px;display: none;}
+        .campo-error {border-color: red !important;background: #FEF2F2 !important;}
+        .aviso-fuera {position: fixed;top: 0;left: 0;width: 100%;height: 100%;background: rgba(220,53,69,0.97);display: none;align-items: center;justify-content: center;z-index: 999;}
+        .aviso-fuera.activo {display: flex;}
+        .aviso-fuera h2 {color: white;font-size: 2.2rem;}
+        .aviso-fuera p {color: white;font-size: 1.2rem;margin-top: 15px;}
+        .opcional {font-size: 0.75rem;color: #777;font-weight:normal;}
+        .subir-foto {border: 2px dashed #065F46;border-radius: 10px;padding: 15px;text-align:center;cursor:pointer;margin:10px 0;background:#F0FDF4;}
+        .subir-foto.seleccionada {border-style:solid;background:#ECFDF5;}
+        .preview-foto {max-width:100%;max-height:150px;border-radius:8px;margin-top:10px;display:none;}
+
+        /* ✅ MENSAJE GRANDE — PANTALLA COMPLETA Y FLOTANTE */
+        .mensaje-exito {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(135deg, #065F46, #006400);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            animation: entradaSuave 0.5s ease-out;
+        }
+        .mensaje-exito.activo {
+            display: flex;
+        }
+        @keyframes entradaSuave {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .mensaje-exito .icono {
+            font-size: 5rem;
+            margin-bottom: 20px;
+            animation: rebote 0.6s ease-out 0.3s both;
+        }
+        @keyframes rebote {
+            0% { transform: translateY(-50px); opacity: 0; }
+            50% { transform: translateY(10px); }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .mensaje-exito h2 {
+            color: white;
+            font-size: 2.8rem;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 15px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        .mensaje-exito .linea {
+            width: 80%;
+            height: 4px;
+            background: #FBBF24;
+            border-radius: 2px;
+            margin-bottom: 20px;
+        }
+        .mensaje-exito p {
+            color: white;
+            font-size: 1.3rem;
+            text-align: center;
+            line-height: 1.6;
+            padding: 0 20px;
+        }
+        .mensaje-exito .gracias {
+            margin-top: 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #FBBF24;
+        }
+        .error-general {
+            background: #FEE2E2;
+            color: #B91C1C;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+            font-weight: bold;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ⛔ MENSAJE FUERA DE SERVICIO -->
+    <div class="aviso-fuera" id="avisoFuera">
+        <div>
+            <h2>⛔ FUERA DE SERVICIO</h2>
+            <p>Las recargas no están disponibles en este momento</p>
+        </div>
+    </div>
+
+    <!-- ✅ MENSAJE RECARGA LISTA — PANTALLA COMPLETA -->
+    <div class="mensaje-exito" id="mensajeAprobado">
+        <div class="icono">✅</div>
+        <h2>¡RECARGA LISTA!</h2>
+        <div class="linea"></div>
+        <p>Su recarga ha sido realizada<br>exitosamente ✅</p>
+        <p class="gracias">🙏 Gracias por preferirnos</p>
+    </div>
+
+    <div class="contenedor">
+        <div class="cabecera">
+            <h1 class="titulo">Recargas<br>Central Caribe</h1>
+            <p class="subtitulo">Transporte Privado</p>
+        </div>
+
+        <div class="tarjeta">
+            <div class="aviso-sinpe">
+                <h3>💳 SINPE MÓVIL</h3>
+                <div class="numero-sinpe" id="numeroSinpe">61784780</div>
+                <button class="btn-copiar" onclick="copiarNumero()">📋 Copiar Número</button>
+                <div class="nombre-titular">Douglas Eliezer Pérez Castro</div>
+            </div>
+
+            <form id="formRecarga">
+                <label>Nombre Completo</label>
+                <input type="text" id="nombre" placeholder="Tu nombre completo">
+                <div class="error" id="e-nombre">Escribe tu nombre completo</div>
+
+                <label>Teléfono <span class="opcional">(opcional)</span></label>
+                <div class="campo-telefono">
+                    <span class="prefijo">+506</span>
+                    <input type="tel" id="telefono" placeholder="#### ####">
+                </div>
+
+                <label>Placa del Vehículo <span class="opcional">(opcional)</span></label>
+                <input type="text" id="placa" placeholder="Ej: LIM-12345">
+
+                <!-- ⚠️ MENSAJE: AL MENOS UNO DEBE LLENARSE -->
+                <div class="error-general" id="e-almenosuno">⚠️ Escribe al menos un teléfono o una placa</div>
+
+                <label>Monto a Transferir (₡)</label>
+                <input type="number" id="monto" placeholder="0.00" oninput="calcularTodo()">
+                <div class="error" id="e-monto">Escribe el monto a transferir</div>
+
+                <!-- 📸 FOTO DEL COMPROBANTE -->
+                <label>📸 Comprobante SINPE <span class="opcional">(opcional)</span></label>
+                <div class="subir-foto" id="areaFoto" onclick="document.getElementById('fotoComprobante').click()">
+                    <input type="file" id="fotoComprobante" accept="image/*" style="display:none" onchange="convertirFotoATexto(this)">
+                    <span id="textoFoto">📷 Toca para seleccionar foto del comprobante</span>
+                    <img id="vistaPrevia" class="preview-foto">
+                </div>
+
+                <div class="calculo" id="cajaCalculo">
+                    <h3 style="text-align:center; color:var(--verde-oscuro); margin-bottom:10px;">📊 CÁLCULO — 5% DE DESCUENTO</h3>
+                    <div class="fila"><span>💰 Monto Transferido:</span><span id="montoBruto">₡ 0.00</span></div>
+                    <div class="fila"><span>📉 Descuento 5%:</span><span id="descuento">₡ 0.00</span></div>
+                    <div class="fila total"><span>✅ Saldo a Recargar:</span><span id="montoNeto">₡ 0.00</span></div>
+                </div>
+
+                <button type="submit" class="btn-enviar" id="btnEnviar">Enviar Recarga</button>
+                <button type="button" class="btn-cancelar" id="btnCancelar" onclick="cancelarRecarga()">❌ CANCELAR / CORREGIR</button>
+                <div class="cargando" id="cargando">⏳ Enviando... Esperando confirmación...</div>
+            </form>
+
+            <div class="info-pie">
+                <p>📞 Teléfono: 61784780</p>
+                <div class="terminos">
+                    <strong>Términos y Condiciones:</strong><br>
+                    Me hago responsable del uso de esta aplicación, así como estoy de acuerdo con el 5% de descuento en cada recarga.
+                </div>
+                <p style="margin-top:12px; font-weight:bold;">🙏 Gracias por preferirnos</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ✅ MISMA CONFIGURACIÓN EN LAS 3 APPS
+        const firebaseConfig = {
+            apiKey: "AIzaSyBsbhlNSUklrSwSYjoUJ3gSVpkpRAwtYSI",
+            authDomain: "recarga-332ba.firebaseapp.com",
+            databaseURL: "https://recarga-332ba-default-rtdb.firebaseio.com",
+            projectId: "recarga-332ba",
+            storageBucket: "recarga-332ba.firebasestorage.app",
+            messagingSenderId: "317700288754",
+            appId: "1:317700288754:web:fdd97445c4f0afa52ee06b"
+        };
+
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        
+        // ✅ RUTA UNIFICADA — MISMA EN APP, PANEL Y ROBOT
+        const rutaRecargas = db.ref("recargas_bitpro");
+        const rutaEstado = db.ref("estado_sistema");
+
+        let idRecargaActiva = null;
+        let observadorActivo = null;
+        let fotoComoTexto = "";
+
+        // ⛔ VIGILAR ESTADO DESDE EL PANEL — SINCRONIZADO ✅
+        let recargasActivas = true;
+        rutaEstado.on("value", snap => {
+            recargasActivas = snap.exists() ? snap.val().activo !== false : true;
+            document.getElementById("avisoFuera").classList.toggle("activo", !recargasActivas);
+        });
+
+        // 📋 COPIAR NÚMERO SINPE
+        function copiarNumero() {
+            const num = document.getElementById("numeroSinpe").textContent;
+            navigator.clipboard.writeText(num).then(() => alert("✅ Número copiado: " + num));
+        }
+
+        // 📸 CONVERTIR FOTO A TEXTO
+        function convertirFotoATexto(input) {
+            if (input.files && input.files[0]) {
+                const archivo = input.files[0];
+                const vista = document.getElementById("vistaPrevia");
+                const lector = new FileReader();
+                lector.onload = function(e) {
+                    fotoComoTexto = e.target.result;
+                    vista.src = fotoComoTexto;
+                    vista.style.display = "block";
+                    document.getElementById("areaFoto").classList.add("seleccionada");
+                    document.getElementById("textoFoto").style.display = "none";
+                };
+                lector.readAsDataURL(archivo);
+            }
+        }
+
+        // 🧮 CALCULAR DESCUENTO
+        function calcularTodo() {
+            const monto = parseFloat(document.getElementById("monto").value) || 0;
+            if (monto > 0) {
+                const descuento = monto * 0.05;
+                const neto = monto - descuento;
+                document.getElementById("montoBruto").textContent = "₡ " + monto.toFixed(2);
+                document.getElementById("descuento").textContent = "₡ " + descuento.toFixed(2);
+                document.getElementById("montoNeto").textContent = "₡ " + neto.toFixed(2);
+                document.getElementById("cajaCalculo").classList.add("activo");
+            } else {
+                document.getElementById("cajaCalculo").classList.remove("activo");
+            }
+        }
+
+        // ✅ VALIDAR CAMPOS — TU LÓGICA INTACTA
+        function validarCampos() {
+            let ok = true;
+
+            const nombre = document.getElementById("nombre");
+            const eNombre = document.getElementById("e-nombre");
+            if (!nombre.value.trim()) {
+                nombre.classList.add("campo-error");
+                eNombre.style.display = "block";
+                ok = false;
+            } else {
+                nombre.classList.remove("campo-error");
+                eNombre.style.display = "none";
+            }
+
+            const telefono = document.getElementById("telefono").value.trim();
+            const placa = document.getElementById("placa").value.trim();
+            const eAlMenosUno = document.getElementById("e-almenosuno");
+
+            if (!telefono && !placa) {
+                eAlMenosUno.style.display = "block";
+                ok = false;
+            } else {
+                eAlMenosUno.style.display = "none";
+            }
+
+            const monto = document.getElementById("monto");
+            const eMonto = document.getElementById("e-monto");
+            if (!monto.value.trim() || parseFloat(monto.value) <= 0) {
+                monto.classList.add("campo-error");
+                eMonto.style.display = "block";
+                ok = false;
+            } else {
+                monto.classList.remove("campo-error");
+                eMonto.style.display = "none";
+            }
+
+            return ok;
+        }
+
+        // ❌ CANCELAR RECARGA
+        window.cancelarRecarga = function() {
+            if (confirm("¿Cancelar y corregir los datos?")) {
+                if (idRecargaActiva) rutaRecargas.child(idRecargaActiva).remove();
+                if (observadorActivo) observadorActivo.off();
+                idRecargaActiva = null;
+                observadorActivo = null;
+                fotoComoTexto = "";
+                document.getElementById("formRecarga").reset();
+                document.getElementById("cajaCalculo").classList.remove("activo");
+                document.getElementById("btnEnviar").disabled = false;
+                document.getElementById("btnEnviar").textContent = "Enviar Recarga";
+                document.getElementById("btnCancelar").style.display = "none";
+                document.getElementById("cargando").style.display = "none";
+                document.getElementById("vistaPrevia").style.display = "none";
+                document.getElementById("areaFoto").classList.remove("seleccionada");
+                document.getElementById("textoFoto").style.display = "block";
+                document.getElementById("e-almenosuno").style.display = "none";
+            }
+        };
+
+        // 📤 ENVIAR RECARGA — RUTA UNIFICADA ✅
+        document.getElementById("formRecarga").addEventListener("submit", async e => {
+            e.preventDefault();
+            if (!recargasActivas) return alert("⛔ Las recargas están desactivadas temporalmente");
+            if (!validarCampos()) return;
+
+            const monto = parseFloat(document.getElementById("monto").value);
+            const descuento = monto * 0.05;
+            const neto = monto - descuento;
+
+            document.getElementById("btnEnviar").disabled = true;
+            document.getElementById("btnEnviar").textContent = "⏳ ENVIANDO...";
+            document.getElementById("btnCancelar").style.display = "block";
+            document.getElementById("cargando").style.display = "block";
+
+            try {
+                const datos = {
+                    nombreCliente: document.getElementById("nombre").value.trim().toUpperCase(),
+                    telefonoDestino: document.getElementById("telefono").value.trim() || "",
+                    placaVehiculo: document.getElementById("placa").value.trim().toUpperCase() || "",
+                    montoSolicitado: monto,
+                    descuento5: descuento,
+                    montoNetoRecarga: neto,
+                    estado: "pendiente",
+                    fechaCreacion: new Date().toISOString(),
+                    fotoComprobante: fotoComoTexto
+                };
+
+                const snap = await rutaRecargas.push(datos);
+                idRecargaActiva = snap.key;
+                observadorActivo = rutaRecargas.child(idRecargaActiva);
+
+                // 👁️ VIGILAR APROBACIÓN — SINCRONIZADO CON PANEL Y ROBOT ✅
+                observadorActivo.on("value", snapshot => {
+                    if (!snapshot.exists()) return;
+                    const estado = snapshot.child("estado").val();
+                    if (estado === "completada" || estado === "recarga_autorizada") {
+                        observadorActivo.off();
+                        idRecargaActiva = null;
+                        observadorActivo = null;
+                        fotoComoTexto = "";
+
+                        // ✅ MOSTRAR MENSAJE EN PANTALLA COMPLETA
+                        document.getElementById("mensajeAprobado").classList.add("activo");
+
+                        // ⏳ 5 SEGUNDOS → REINICIAR APP
+                        setTimeout(() => {
+                            document.getElementById("mensajeAprobado").classList.remove("activo");
+                            document.getElementById("formRecarga").reset();
+                            document.getElementById("cajaCalculo").classList.remove("activo");
+                            document.getElementById("btnEnviar").disabled = false;
+                            document.getElementById("btnEnviar").textContent = "Enviar Recarga";
+                            document.getElementById("btnCancelar").style.display = "none";
+                            document.getElementById("cargando").style.display = "none";
+                            document.getElementById("vistaPrevia").style.display = "none";
+                            document.getElementById("areaFoto").classList.remove("seleccionada");
+                            document.getElementById("textoFoto").style.display = "block";
+                            document.getElementById("e-almenosuno").style.display = "none";
+                        }, 5000);
+                    }
+                });
+            } catch (err) {
+                alert("❌ Error: " + err.message);
+                document.getElementById("btnEnviar").disabled = false;
+                document.getElementById("btnEnviar").textContent = "Enviar Recarga";
+                document.getElementById("btnCancelar").style.display = "none";
+                document.getElementById("cargando").style.display = "none";
+            }
+        });
+    </script>
+</body>
+</html>
